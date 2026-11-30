@@ -1,6 +1,6 @@
 # NetPulse
 
-A small FastAPI device-monitoring API. It validates IPv4 addresses, tracks routers, switches, and servers, and records an alert when a device changes from online to offline. It supports in-memory, MongoDB, and MySQL storage.
+A full-stack device-monitoring application. The FastAPI backend validates IPv4 addresses, tracks routers, switches, and servers, and records alerts on online-to-offline transitions. The React + Vite frontend is in `frontend/`. The backend supports in-memory, MongoDB, and MySQL storage.
 
 ## Run
 
@@ -66,6 +66,19 @@ Run the automated tests with:
 ```bash
 python -m pytest -q
 ```
+
+## React frontend
+
+The frontend lives beside the backend in `frontend/`:
+
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Set `VITE_API_BASE_URL` in `frontend/.env` if the FastAPI server is not at `http://localhost:8000`. Start the backend separately from the repository root with `uvicorn app.main:app --reload`; CORS allows the Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`. Run `npm run build` in `frontend/` to type-check and create the production bundle. The dashboard reads health, devices, and alerts; it supports device registration and status changes.
 
 ## Verify the offline alert in Swagger
 

@@ -31,6 +31,15 @@ def device_payload(**overrides: object) -> dict[str, object]:
 
 def test_health_and_all_six_endpoints(client: TestClient) -> None:
     assert client.get("/health").json() == {"status": "ok"}
+    cors_response = client.options(
+        "/devices",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert cors_response.status_code == 200
+    assert cors_response.headers["access-control-allow-origin"] == "http://localhost:5173"
     endpoints = {
         (method.upper(), path)
         for path, operations in app.openapi()["paths"].items()
