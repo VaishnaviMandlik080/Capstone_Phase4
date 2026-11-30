@@ -1030,6 +1030,99 @@ h1 {
     padding: 15px;
   }
 
+  .table-scroll {
+    overflow: visible;
+  }
+
+  .device-table,
+  .device-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .device-table thead {
+    display: none;
+  }
+
+  .device-table tbody {
+    display: grid;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .device-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 12px;
+    border: 1px solid #edf0f2;
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  .device-table tbody td,
+  .device-table tbody td:first-child,
+  .device-table tbody td:last-child {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .device-table tbody td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f0f1f3;
+  }
+
+  .device-table tbody td:nth-child(2)::before,
+  .device-table tbody td:nth-child(3)::before,
+  .device-table tbody td:nth-child(4)::before,
+  .device-table tbody td:nth-child(5)::before {
+    display: block;
+    margin-bottom: 5px;
+    color: #9aa3ae;
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: 0.6px;
+  }
+
+  .device-table tbody td:nth-child(2)::before {
+    content: 'TYPE';
+  }
+
+  .device-table tbody td:nth-child(3)::before {
+    content: 'IP ADDRESS';
+  }
+
+  .device-table tbody td:nth-child(4)::before {
+    content: 'LOCATION';
+  }
+
+  .device-table tbody td:nth-child(5)::before {
+    content: 'STATUS';
+  }
+
+  .device-table tbody td:nth-child(6) {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .device-name strong {
+    max-width: min(230px, calc(100vw - 120px));
+    white-space: nowrap;
+  }
+
+  .device-table .row-status-select {
+    max-width: none;
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 10px;
+  }
+
   .alert-row {
     align-items: flex-start;
     padding: 12px 0;
