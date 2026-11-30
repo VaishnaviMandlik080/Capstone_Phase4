@@ -19,6 +19,7 @@ class DeviceFields(BaseModel):
     device_type: DeviceType = Field(examples=["router"])
     ip_address: str = Field(examples=["192.168.10.1"])
     status: DeviceStatus = Field(default="online", examples=["online"])
+    location: str | None = None
 
     @field_validator("ip_address")
     @classmethod

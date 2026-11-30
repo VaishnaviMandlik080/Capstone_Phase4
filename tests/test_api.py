@@ -67,6 +67,7 @@ def test_register_list_and_get_device(client: TestClient) -> None:
         "device_type": "router",
         "ip_address": "192.168.10.1",
         "status": "online",
+        "location": None,
     }
     assert client.get("/devices").json() == [response.json()]
     assert client.get("/devices/RTR-101").json() == response.json()

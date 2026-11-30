@@ -23,6 +23,7 @@ def test_repository_returns_device_copies() -> None:
     stored = repository.get_device("RTR-101")
     assert stored is not None
     assert stored.name == "Branch Router"
+    assert stored.location is None
 
 
 def test_repository_returns_alert_copies() -> None:

@@ -7,18 +7,11 @@ from app.models import (
     DeviceResponse,
     DeviceStatus,
 )
+from app.services.errors import DeviceAlreadyExistsError, DeviceNotFoundError
 from app.repositories.device_repository import (
     DeviceRepository,
     InMemoryDeviceRepository,
 )
-
-
-class DeviceAlreadyExistsError(Exception):
-    pass
-
-
-class DeviceNotFoundError(Exception):
-    pass
 
 
 class DeviceService:
@@ -58,5 +51,20 @@ class DeviceService:
         return self.repository.list_alerts()
 
 
-device_repository = InMemoryDeviceRepository()
+def _create_repository() -> DeviceRepository:
+    from app.config import REPOSITORY_BACKEND
+
+    if REPOSITORY_BACKEND == "memory":
+        return InMemoryDeviceRepository()
+    if REPOSITORY_BACKEND == "mongo":
+        from app.db.mongo import get_db
+        from app.repositories.mongo_device_repository import MongoDeviceRepository
+
+        return MongoDeviceRepository(get_db())
+    raise ValueError(
+        "NETPULSE_REPOSITORY must be either 'memory' or 'mongo'"
+    )
+
+
+device_repository = _create_repository()
 device_service = DeviceService(device_repository)

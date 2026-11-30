@@ -1,6 +1,6 @@
 # NetPulse
 
-A small, in-memory FastAPI device-monitoring API. It validates IPv4 addresses, tracks routers, switches, and servers, and records an alert when a device changes from online to offline.
+A small FastAPI device-monitoring API. It validates IPv4 addresses, tracks routers, switches, and servers, and records an alert when a device changes from online to offline. It supports both in-memory storage and MongoDB document persistence.
 
 ## Run
 
@@ -23,6 +23,24 @@ Open `/docs` for interactive API documentation. The API exposes:
 - `GET /health`
 
 Device registration requires a string `device_id`, `name`, `device_type` (`router`, `switch`, or `server`), and a valid IPv4 `ip_address`. Status defaults to `online`.
+
+## MongoDB persistence
+
+The in-memory repository remains the default so isolated development and tests do not require a database. To enable MongoDB:
+
+1. Start a MongoDB server, then copy `.env.example` to `.env`.
+2. Set `MONGODB_URI`, `MONGODB_DB_NAME`, `DEVICES_COLLECTION`, `ALERTS_COLLECTION`, and `NETPULSE_REPOSITORY=mongo` in `.env`.
+3. Install dependencies with `pip install -r requirements.txt` and start the API with `uvicorn app.main:app --reload`.
+
+When MongoDB mode starts, the app creates a unique index on `devices.device_id` and lookup indexes on `alerts.device_id` and `alerts.timestamp`. The client is closed during application shutdown. Existing device documents without the optional `location` field remain readable; their API representation uses `location: null`.
+
+Run the index setup and inspect the collections/indexes with:
+
+```bash
+python -c "from app.db.mongo import get_db; from app.db.collections import ensure_indexes; db = get_db(); ensure_indexes(db); print(db.list_collection_names(), db.devices.index_information())"
+```
+
+MongoDB must be reachable for this command and when starting the API in MongoDB mode.
 
 Run the automated tests with:
 
@@ -60,9 +78,9 @@ Device and alert data are held in memory and reset when the application process 
 
 - **Routes** define the REST endpoints and translate service errors into HTTP responses.
 - **Service** enforces the device rules and detects online-to-offline transitions without depending on HTTP.
-- **Repository** owns the in-memory device dictionary and alert list, returning copies to callers.
+- **Repository** owns storage details. `InMemoryDeviceRepository` is used by default; `MongoDeviceRepository` implements the same contract with `devices` and `alerts` collections.
 - **Events** creates a timestamped offline alert and asks the repository to save it.
 
-The route, service, repository, and event modules form one deployable modular monolith. A future database-backed repository can implement the `DeviceRepository` protocol and be injected into `DeviceService`; the service business rules and route contracts can stay unchanged.
+The route, service, repository, and event modules form one deployable modular monolith. Both repository implementations satisfy the `DeviceRepository` protocol, so storage can be selected with `NETPULSE_REPOSITORY` without changing service business rules or route contracts.
 
 FastAPI generates `/openapi.json` from route declarations and Pydantic request and response models. Swagger UI at `/docs` renders that schema, including the model examples and documented HTTP responses.

@@ -1,9 +1,27 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
+from app.config import REPOSITORY_BACKEND
+from app.db.collections import ensure_indexes
+from app.db.mongo import close_mongo_client, get_db
 from app.routes.alerts import router as alerts_router
 from app.routes.devices import router as devices_router
 
-app = FastAPI(title="NetPulse")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    try:
+        if REPOSITORY_BACKEND == "mongo":
+            ensure_indexes(get_db())
+        yield
+    finally:
+        if REPOSITORY_BACKEND == "mongo":
+            close_mongo_client()
+
+
+app = FastAPI(title="NetPulse", lifespan=lifespan)
 app.include_router(devices_router, prefix="/devices", tags=["devices"])
 app.include_router(alerts_router, tags=["alerts"])
 
