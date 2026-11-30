@@ -19,6 +19,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     finally:
         if REPOSITORY_BACKEND == "mongo":
             close_mongo_client()
+        elif REPOSITORY_BACKEND == "mysql":
+            from app.db.session import engine
+
+            engine.dispose()
 
 
 app = FastAPI(title="NetPulse", lifespan=lifespan)

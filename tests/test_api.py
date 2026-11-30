@@ -3,19 +3,20 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 
-import app.routes.alerts as alerts_routes
-import app.routes.devices as devices_routes
 from app.main import app
 from app.repositories.device_repository import InMemoryDeviceRepository
-from app.services.device_service import DeviceService
+from app.services.device_service import DeviceService, get_device_service
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def client() -> TestClient:
     service = DeviceService(InMemoryDeviceRepository())
-    monkeypatch.setattr(devices_routes, "device_service", service)
-    monkeypatch.setattr(alerts_routes, "device_service", service)
-    return TestClient(app)
+    app.dependency_overrides[get_device_service] = lambda: service
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_device_service, None)
 
 
 def device_payload(**overrides: object) -> dict[str, object]:

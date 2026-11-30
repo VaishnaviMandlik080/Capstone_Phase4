@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models import DeviceCreate, DeviceResponse, StatusUpdate
 from app.services.device_service import (
     DeviceAlreadyExistsError,
     DeviceNotFoundError,
-    device_service,
+    DeviceService,
+    get_device_service,
 )
 
 router = APIRouter()
@@ -20,7 +21,10 @@ router = APIRouter()
         }
     },
 )
-def register_device(device: DeviceCreate) -> DeviceResponse:
+def register_device(
+    device: DeviceCreate,
+    device_service: DeviceService = Depends(get_device_service),
+) -> DeviceResponse:
     try:
         return device_service.register(device)
     except DeviceAlreadyExistsError as error:
@@ -30,7 +34,9 @@ def register_device(device: DeviceCreate) -> DeviceResponse:
 
 
 @router.get("", response_model=list[DeviceResponse])
-def get_devices() -> list[DeviceResponse]:
+def get_devices(
+    device_service: DeviceService = Depends(get_device_service),
+) -> list[DeviceResponse]:
     return device_service.list()
 
 
@@ -41,7 +47,10 @@ def get_devices() -> list[DeviceResponse]:
         status.HTTP_404_NOT_FOUND: {"description": "Device was not found."}
     },
 )
-def get_device_by_id(device_id: str) -> DeviceResponse:
+def get_device_by_id(
+    device_id: str,
+    device_service: DeviceService = Depends(get_device_service),
+) -> DeviceResponse:
     try:
         return device_service.get(device_id)
     except DeviceNotFoundError as error:
@@ -58,7 +67,9 @@ def get_device_by_id(device_id: str) -> DeviceResponse:
     },
 )
 def change_device_status(
-    device_id: str, update: StatusUpdate
+    device_id: str,
+    update: StatusUpdate,
+    device_service: DeviceService = Depends(get_device_service),
 ) -> DeviceResponse:
     try:
         return device_service.update_status(device_id, update.status)

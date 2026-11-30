@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
+from app.config import REPOSITORY_BACKEND
 from app.events import create_offline_alert
 from app.models import (
     AlertResponse,
@@ -52,8 +55,6 @@ class DeviceService:
 
 
 def _create_repository() -> DeviceRepository:
-    from app.config import REPOSITORY_BACKEND
-
     if REPOSITORY_BACKEND == "memory":
         return InMemoryDeviceRepository()
     if REPOSITORY_BACKEND == "mongo":
@@ -61,10 +62,28 @@ def _create_repository() -> DeviceRepository:
         from app.repositories.mongo_device_repository import MongoDeviceRepository
 
         return MongoDeviceRepository(get_db())
+    if REPOSITORY_BACKEND == "mysql":
+        raise RuntimeError("MySQL repository requires a request-scoped session")
     raise ValueError(
-        "NETPULSE_REPOSITORY must be either 'memory' or 'mongo'"
+        "NETPULSE_REPOSITORY must be 'memory', 'mongo', or 'mysql'"
     )
 
 
-device_repository = _create_repository()
-device_service = DeviceService(device_repository)
+device_service = (
+    None
+    if REPOSITORY_BACKEND == "mysql"
+    else DeviceService(_create_repository())
+)
+
+
+def get_device_service() -> Iterator[DeviceService]:
+    if REPOSITORY_BACKEND == "mysql":
+        from app.db.session import SessionLocal
+        from app.repositories.mysql_device_repository import MySqlDeviceRepository
+
+        with SessionLocal() as session:
+            yield DeviceService(MySqlDeviceRepository(session))
+        return
+    if device_service is None:
+        raise RuntimeError("Device service is not configured")
+    yield device_service

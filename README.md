@@ -1,6 +1,6 @@
 # NetPulse
 
-A small FastAPI device-monitoring API. It validates IPv4 addresses, tracks routers, switches, and servers, and records an alert when a device changes from online to offline. It supports both in-memory storage and MongoDB document persistence.
+A small FastAPI device-monitoring API. It validates IPv4 addresses, tracks routers, switches, and servers, and records an alert when a device changes from online to offline. It supports in-memory, MongoDB, and MySQL storage.
 
 ## Run
 
@@ -24,13 +24,32 @@ Open `/docs` for interactive API documentation. The API exposes:
 
 Device registration requires a string `device_id`, `name`, `device_type` (`router`, `switch`, or `server`), and a valid IPv4 `ip_address`. Status defaults to `online`.
 
+## MySQL persistence and Alembic migrations
+
+The in-memory repository remains the default for isolated development and tests. To use MySQL:
+
+1. Start MySQL and create the target database; `.env.example` contains development settings to copy into `.env`.
+2. Set `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DB`, `MYSQL_USER`, `MYSQL_PASSWORD`, and optionally `DATABASE_URL` (a `mysql+pymysql` URL). Set `NETPULSE_REPOSITORY=mysql`.
+3. Install dependencies with `pip install -r requirements.txt`.
+4. Apply the checked-in schema revisions and start the API:
+
+```bash
+alembic upgrade head
+alembic current
+uvicorn app.main:app --reload
+```
+
+`alembic/versions/0001_create_devices_and_alerts.py` creates the devices and alerts tables. `0002_add_device_location.py` adds the optional device location column. To create a migration after changing the ORM schema, run `alembic revision --autogenerate -m "describe the schema change"`, review the generated migration, then use `alembic upgrade head`. `alembic downgrade -1` reverts the latest revision; follow with `alembic upgrade head` to reapply it.
+
+The MySQL repository uses one SQLAlchemy session per API request, commits writes, rolls back failed writes, maps duplicate device IDs to the service's domain error, and returns Pydantic models rather than ORM objects. The MySQL server and database must be available before running migrations or serving requests with the MySQL backend.
+
 ## MongoDB persistence
 
-The in-memory repository remains the default so isolated development and tests do not require a database. To enable MongoDB:
+To select MongoDB instead:
 
 1. Start a MongoDB server, then copy `.env.example` to `.env`.
 2. Set `MONGODB_URI`, `MONGODB_DB_NAME`, `DEVICES_COLLECTION`, `ALERTS_COLLECTION`, and `NETPULSE_REPOSITORY=mongo` in `.env`.
-3. Install dependencies with `pip install -r requirements.txt` and start the API with `uvicorn app.main:app --reload`.
+3. Start the API with `uvicorn app.main:app --reload`.
 
 When MongoDB mode starts, the app creates a unique index on `devices.device_id` and lookup indexes on `alerts.device_id` and `alerts.timestamp`. The client is closed during application shutdown. Existing device documents without the optional `location` field remain readable; their API representation uses `location: null`.
 
@@ -78,9 +97,9 @@ Device and alert data are held in memory and reset when the application process 
 
 - **Routes** define the REST endpoints and translate service errors into HTTP responses.
 - **Service** enforces the device rules and detects online-to-offline transitions without depending on HTTP.
-- **Repository** owns storage details. `InMemoryDeviceRepository` is used by default; `MongoDeviceRepository` implements the same contract with `devices` and `alerts` collections.
+- **Repository** owns storage details. `InMemoryDeviceRepository` is used by default; `MongoDeviceRepository` persists documents, while `MySqlDeviceRepository` uses SQLAlchemy records and Alembic-managed tables.
 - **Events** creates a timestamped offline alert and asks the repository to save it.
 
-The route, service, repository, and event modules form one deployable modular monolith. Both repository implementations satisfy the `DeviceRepository` protocol, so storage can be selected with `NETPULSE_REPOSITORY` without changing service business rules or route contracts.
+The route, service, repository, and event modules form one deployable modular monolith. The repository implementations share the `DeviceRepository` contract, so storage can be selected with `NETPULSE_REPOSITORY` without changing service business rules or route contracts. Alembic revisions describe and evolve the relational schema separately from the Pydantic API models.
 
 FastAPI generates `/openapi.json` from route declarations and Pydantic request and response models. Swagger UI at `/docs` renders that schema, including the model examples and documented HTTP responses.
