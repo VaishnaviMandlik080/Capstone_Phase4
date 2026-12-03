@@ -5,6 +5,7 @@ __pycache__/
 .coverage
 htmlcov/
 .env
+netpulse_lab.db
 node_modules/
 dist/
 .vite/
