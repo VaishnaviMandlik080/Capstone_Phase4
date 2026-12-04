@@ -39,9 +39,44 @@ alembic current
 uvicorn app.main:app --reload
 ```
 
-`alembic/versions/0001_create_devices_and_alerts.py` creates the devices and alerts tables. `0002_add_device_location.py` adds the optional device location column. To create a migration after changing the ORM schema, run `alembic revision --autogenerate -m "describe the schema change"`, review the generated migration, then use `alembic upgrade head`. `alembic downgrade -1` reverts the latest revision; follow with `alembic upgrade head` to reapply it.
+`alembic/versions/0001_create_devices_and_alerts.py` creates the devices and alerts tables. `0002_add_device_location.py` adds the optional device location column. `0003_add_saga_workflows.py` adds the isolated Saga, target-provisioning, outbox, idempotency, and dead-letter tables. To create a migration after changing the ORM schema, run `alembic revision --autogenerate -m "describe the schema change"`, review the generated migration, then use `alembic upgrade head`. `alembic downgrade -1` reverts the latest revision; follow with `alembic upgrade head` to reapply it.
 
 The MySQL repository uses one SQLAlchemy session per API request, commits writes, rolls back failed writes, maps duplicate device IDs to the service's domain error, and returns Pydantic models rather than ORM objects. The MySQL server and database must be available before running migrations or serving requests with the MySQL backend.
+
+## Distributed Saga workflows
+
+The `app/sagas/` package is a standalone architecture lab; it does not change the existing REST routes. `TargetOnboardingSaga` runs `register_node`, `assign_probe_slot`, and `enable_alert_rule` in separate SQLAlchemy transactions. Its Saga-owned targets live in `saga_targets`, not the public `devices` table, so the intermediate `PROVISIONING` and compensation `DEPROVISIONED` states do not leak into the existing API's `online`/`offline` contract.
+
+Each successful step stores its idempotency result, step log, and domain outbox event in the same transaction as its business change. Step logs and structured application logs carry the Saga's correlation ID. Forward failures trigger LIFO semantic compensations. Compensation retries use bounded exponential backoff; after the configured attempts, the Saga is placed in `COMPENSATION_FAILED`, a dead-letter record is saved, and a high-priority `SagaInterventionRequired` event is written to the outbox. Call `TargetOnboardingSaga.resume_failed_compensation(saga_id)` after repairing the dependency to continue from the failed compensation.
+
+After provisioning MySQL and applying migrations, a Saga can be started from Python:
+
+```python
+from app.db.session import SessionLocal
+from app.models import DeviceCreate
+from app.sagas.orchestrator import TargetOnboardingSaga
+
+saga = TargetOnboardingSaga(SessionLocal)
+execution = saga.execute(
+    DeviceCreate(
+        device_id="RTR-SAGA-01",
+        name="Saga Router",
+        device_type="router",
+        ip_address="192.168.10.20",
+    )
+)
+print(execution.saga_id, execution.status)
+```
+
+`app/sagas/choreography.py` demonstrates a broker-swappable in-process event bus for offline incidents and notification escalation, including correlation/causation IDs, retry exhaustion, compensation, and duplicate event handling. It is an executable example, not a configured Kafka/RabbitMQ publisher. The transactional outbox is persisted for a separate publisher/worker to deliver; this lab does not start a background publisher.
+
+Run the Saga tests with SQLite temporary databases:
+
+```bash
+python -m pytest tests/sagas/test_onboarding_saga.py -v
+python -m pytest tests/sagas/test_idempotency.py -v
+python -m pytest tests/sagas/test_choreography.py -v
+```
 
 ## MongoDB persistence
 
